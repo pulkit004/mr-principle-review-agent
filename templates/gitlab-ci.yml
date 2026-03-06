@@ -1,0 +1,26 @@
+mr-principles-review:
+  stage: analyze
+  image: node:20
+  variables:
+    MR_REVIEW_PRINCIPLES_FILE: ".agent/coding-principles.md"
+    OPENAI_MODEL: "gpt-4.1-mini"
+    MR_REVIEW_BLOCKING: "false"
+    MR_REVIEW_MAX_DIFF_CHARS: "60000"
+    MR_REVIEW_MAX_OUTPUT_TOKENS: "700"
+    MR_REVIEW_MAX_FINDINGS: "3"
+    MR_REVIEW_MIN_SEVERITY: "low"
+    MR_REVIEW_TARGET_BRANCHES: "main"
+    MR_REVIEW_MAX_ESTIMATED_RUN_COST_USD: "0.20"
+    MR_REVIEW_MONTHLY_MR_COUNT: "120"
+    MR_REVIEW_MONTHLY_BUDGET_USD: "30"
+  rules:
+    - if: '$CI_MERGE_REQUEST_IID && $OPENAI_API_KEY && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'
+      changes:
+        - "**/*.ts"
+        - "**/*.tsx"
+        - "**/*.js"
+        - "**/*.jsx"
+        - ".agent/coding-principles.md"
+  script:
+    - npm ci
+    - npx mr-principles-review

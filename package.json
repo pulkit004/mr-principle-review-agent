@@ -1,0 +1,26 @@
+{
+  "name": "mr-principles-review-agent",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Open-source GitLab merge request principles review agent powered by OpenAI.",
+  "type": "module",
+  "bin": {
+    "mr-principles-review": "./src/index.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "node src/index.mjs"
+  },
+  "keywords": [
+    "gitlab",
+    "merge-request",
+    "review",
+    "openai",
+    "ci",
+    "agent"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  }
+}
