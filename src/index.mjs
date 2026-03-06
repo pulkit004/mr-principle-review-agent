@@ -13,6 +13,7 @@ const ESTIMATED_OUTPUT_TOKENS = Number.parseInt(
 );
 
 const DEFAULTS = {
+    provider: getProvider(),
     model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
     principlesFile: process.env.MR_REVIEW_PRINCIPLES_FILE || ".agent/coding-principles.md",
     maxDiffChars: Number.parseInt(process.env.MR_REVIEW_MAX_DIFF_CHARS || "60000", 10),
@@ -73,6 +74,17 @@ const REVIEW_SCHEMA = {
 function isTruthy(value) {
     const normalized = String(value || "").trim().toLowerCase();
     return normalized === "1" || normalized === "true" || normalized === "yes" || normalized === "y";
+}
+
+function getProvider() {
+    const explicit = String(process.env.MR_REVIEW_VCS_PROVIDER || "").trim().toLowerCase();
+    if (explicit === "gitlab" || explicit === "github") {
+        return explicit;
+    }
+    if (process.env.GITHUB_ACTIONS || process.env.GITHUB_REPOSITORY) {
+        return "github";
+    }
+    return "gitlab";
 }
 
 function severityRank(severity) {
@@ -251,6 +263,14 @@ function getGitLabTokenConfig() {
     throw new Error("Missing GITLAB_TOKEN (or CI_JOB_TOKEN). ");
 }
 
+function getGitHubToken() {
+    const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+    if (!token) {
+        throw new Error("Missing GITHUB_TOKEN (or GH_TOKEN).");
+    }
+    return token;
+}
+
 async function gitLabRequest(apiBase, path, tokenConfig, options = {}) {
     const method = options.method || "GET";
     const response = await fetch(`${apiBase}${path}`, {
@@ -274,7 +294,99 @@ async function gitLabRequest(apiBase, path, tokenConfig, options = {}) {
     return response.json();
 }
 
-async function getMr(apiBase, projectId, mergeRequestIid, tokenConfig) {
+async function gitHubRequest(apiBase, path, token, options = {}) {
+    const method = options.method || "GET";
+    const response = await fetch(`${apiBase}${path}`, {
+        method,
+        headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+        },
+        body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+
+    if (!response.ok) {
+        const bodyText = await response.text();
+        throw new Error(`GitHub API ${method} ${path} failed (${response.status}): ${bodyText}`);
+    }
+
+    if (response.status === 204) {
+        return null;
+    }
+
+    return response.json();
+}
+
+function getGitLabContext() {
+    const mergeRequestIid = process.env.CI_MERGE_REQUEST_IID;
+    const apiBase = process.env.CI_API_V4_URL;
+    const projectId = process.env.CI_PROJECT_ID;
+
+    if (!mergeRequestIid || !apiBase || !projectId) {
+        throw new Error("Missing CI_MERGE_REQUEST_IID, CI_API_V4_URL, or CI_PROJECT_ID.");
+    }
+
+    return {
+        provider: "gitlab",
+        apiBase,
+        projectId,
+        reviewId: mergeRequestIid,
+    };
+}
+
+function getGitHubPullRequestNumber() {
+    const direct = process.env.GITHUB_PR_NUMBER || process.env.PR_NUMBER;
+    if (direct && /^\d+$/.test(String(direct))) {
+        return String(direct);
+    }
+
+    const ref = String(process.env.GITHUB_REF || "");
+    const match = ref.match(/^refs\/pull\/(\d+)\/(merge|head)$/);
+    if (match) {
+        return match[1];
+    }
+
+    const eventPath = process.env.GITHUB_EVENT_PATH;
+    if (!eventPath) {
+        return "";
+    }
+
+    return fs
+        .readFile(eventPath, "utf8")
+        .then((raw) => {
+            const payload = JSON.parse(raw);
+            return String(payload?.pull_request?.number || "");
+        })
+        .catch(() => "");
+}
+
+async function getGitHubContext() {
+    const repository = process.env.GITHUB_REPOSITORY;
+    const apiBase = process.env.GITHUB_API_URL || "https://api.github.com";
+    const reviewId = await getGitHubPullRequestNumber();
+
+    if (!repository || !reviewId) {
+        throw new Error("Missing GITHUB_REPOSITORY or PR number (GITHUB_PR_NUMBER/GITHUB_REF/GITHUB_EVENT_PATH).");
+    }
+
+    return {
+        provider: "github",
+        apiBase,
+        projectId: repository,
+        reviewId,
+    };
+}
+
+async function getContext(config = DEFAULTS) {
+    if (config.provider === "github") {
+        return getGitHubContext();
+    }
+    return getGitLabContext();
+}
+
+async function getGitLabMr(apiBase, projectId, mergeRequestIid, tokenConfig) {
     const encodedProjectId = encodeURIComponent(projectId);
     return gitLabRequest(
         apiBase,
@@ -283,7 +395,7 @@ async function getMr(apiBase, projectId, mergeRequestIid, tokenConfig) {
     );
 }
 
-async function getMrChanges(apiBase, projectId, mergeRequestIid, tokenConfig) {
+async function getGitLabMrChanges(apiBase, projectId, mergeRequestIid, tokenConfig) {
     const encodedProjectId = encodeURIComponent(projectId);
     return gitLabRequest(
         apiBase,
@@ -292,7 +404,7 @@ async function getMrChanges(apiBase, projectId, mergeRequestIid, tokenConfig) {
     );
 }
 
-async function getExistingMrNote(apiBase, projectId, mergeRequestIid, tokenConfig) {
+async function getGitLabExistingNote(apiBase, projectId, mergeRequestIid, tokenConfig) {
     const encodedProjectId = encodeURIComponent(projectId);
     const notesPath = `/projects/${encodedProjectId}/merge_requests/${mergeRequestIid}/notes`;
 
@@ -322,7 +434,14 @@ async function getExistingMrNote(apiBase, projectId, mergeRequestIid, tokenConfi
     return null;
 }
 
-async function upsertMrNote({ apiBase, projectId, mergeRequestIid, tokenConfig, noteBody, existingNote }) {
+async function upsertGitLabNote({
+    apiBase,
+    projectId,
+    mergeRequestIid,
+    tokenConfig,
+    noteBody,
+    existingNote,
+}) {
     const encodedProjectId = encodeURIComponent(projectId);
     const notesPath = `/projects/${encodedProjectId}/merge_requests/${mergeRequestIid}/notes`;
 
@@ -340,6 +459,155 @@ async function upsertMrNote({ apiBase, projectId, mergeRequestIid, tokenConfig, 
         body: { body: noteBody },
     });
     console.log("Created MR note.");
+}
+
+async function getGitHubPr(apiBase, repository, pullNumber, token) {
+    return gitHubRequest(apiBase, `/repos/${repository}/pulls/${pullNumber}`, token);
+}
+
+async function getGitHubPrChanges(apiBase, repository, pullNumber, token) {
+    const files = [];
+    for (let page = 1; page <= 20; page += 1) {
+        const response = await gitHubRequest(
+            apiBase,
+            `/repos/${repository}/pulls/${pullNumber}/files?per_page=100&page=${page}`,
+            token,
+        );
+
+        if (!Array.isArray(response) || response.length === 0) {
+            break;
+        }
+
+        files.push(...response);
+        if (response.length < 100) {
+            break;
+        }
+    }
+
+    return {
+        changes: files.map((file) => ({
+            new_path: file.filename,
+            old_path: file.previous_filename || file.filename,
+            diff: file.patch || "",
+        })),
+    };
+}
+
+async function getGitHubExistingNote(apiBase, repository, pullNumber, token) {
+    for (let page = 1; page <= 20; page += 1) {
+        const comments = await gitHubRequest(
+            apiBase,
+            `/repos/${repository}/issues/${pullNumber}/comments?per_page=100&page=${page}`,
+            token,
+        );
+
+        if (!Array.isArray(comments) || comments.length === 0) {
+            return null;
+        }
+
+        const existing = comments.find(
+            (comment) => typeof comment?.body === "string" && comment.body.includes(NOTE_MARKER),
+        );
+        if (existing) {
+            return existing;
+        }
+
+        if (comments.length < 100) {
+            return null;
+        }
+    }
+
+    return null;
+}
+
+async function upsertGitHubNote({ apiBase, repository, pullNumber, token, noteBody, existingNote }) {
+    if (existingNote?.id) {
+        await gitHubRequest(apiBase, `/repos/${repository}/issues/comments/${existingNote.id}`, token, {
+            method: "PATCH",
+            body: { body: noteBody },
+        });
+        console.log(`Updated PR comment ${existingNote.id}.`);
+        return;
+    }
+
+    await gitHubRequest(apiBase, `/repos/${repository}/issues/${pullNumber}/comments`, token, {
+        method: "POST",
+        body: { body: noteBody },
+    });
+    console.log("Created PR comment.");
+}
+
+async function getReviewApiData(context) {
+    if (context.provider === "github") {
+        const token = getGitHubToken();
+        const pr = await getGitHubPr(context.apiBase, context.projectId, context.reviewId, token);
+        const changesResponse = await getGitHubPrChanges(
+            context.apiBase,
+            context.projectId,
+            context.reviewId,
+            token,
+        );
+        const existingNote = await getGitHubExistingNote(
+            context.apiBase,
+            context.projectId,
+            context.reviewId,
+            token,
+        );
+
+        return {
+            title: pr?.title || "",
+            description: pr?.body || "",
+            targetBranch: String(pr?.base?.ref || "").trim(),
+            changesResponse,
+            existingNote,
+            writeNote: async (noteBody) =>
+                upsertGitHubNote({
+                    apiBase: context.apiBase,
+                    repository: context.projectId,
+                    pullNumber: context.reviewId,
+                    token,
+                    noteBody,
+                    existingNote,
+                }),
+        };
+    }
+
+    const tokenConfig = getGitLabTokenConfig();
+    const mr = await getGitLabMr(
+        context.apiBase,
+        context.projectId,
+        context.reviewId,
+        tokenConfig,
+    );
+    const changesResponse = await getGitLabMrChanges(
+        context.apiBase,
+        context.projectId,
+        context.reviewId,
+        tokenConfig,
+    );
+    const existingNote = await getGitLabExistingNote(
+        context.apiBase,
+        context.projectId,
+        context.reviewId,
+        tokenConfig,
+    );
+
+    return {
+        title: mr?.title || "",
+        description: mr?.description || "",
+        targetBranch: String(mr?.target_branch || "").trim(),
+        changesResponse,
+        existingNote,
+        writeNote: async (noteBody) =>
+            upsertGitLabNote({
+                apiBase: context.apiBase,
+                projectId: context.projectId,
+                mergeRequestIid: context.reviewId,
+                tokenConfig,
+                noteBody,
+                existingNote,
+            }),
+    };
 }
 
 async function loadPrinciplesText(config = DEFAULTS) {
@@ -513,25 +781,16 @@ function guardrailViolation(message, config = DEFAULTS) {
 }
 
 async function main(config = DEFAULTS) {
-    const mergeRequestIid = process.env.CI_MERGE_REQUEST_IID;
-    const apiBase = process.env.CI_API_V4_URL;
-    const projectId = process.env.CI_PROJECT_ID;
-
-    if (!mergeRequestIid || !apiBase || !projectId) {
-        throw new Error("Missing CI_MERGE_REQUEST_IID, CI_API_V4_URL, or CI_PROJECT_ID.");
-    }
-
-    const tokenConfig = getGitLabTokenConfig();
+    const context = await getContext(config);
     const principles = await loadPrinciplesText(config);
-
-    const mr = await getMr(apiBase, projectId, mergeRequestIid, tokenConfig);
-    const targetBranch = String(mr?.target_branch || "").trim();
+    const reviewData = await getReviewApiData(context, config);
+    const targetBranch = reviewData.targetBranch;
     if (config.targetBranches.length > 0 && !config.targetBranches.includes(targetBranch)) {
         console.log(`Skipping: target branch '${targetBranch}' is not in [${config.targetBranches.join(", ")}].`);
         return;
     }
 
-    const changesResponse = await getMrChanges(apiBase, projectId, mergeRequestIid, tokenConfig);
+    const changesResponse = reviewData.changesResponse;
     const allChanges = Array.isArray(changesResponse?.changes) ? changesResponse.changes : [];
     const codeRegex = new RegExp(config.codeFileRegex, "i");
     const codeChanges = allChanges.filter((change) => codeRegex.test(getPath(change)));
@@ -541,7 +800,7 @@ async function main(config = DEFAULTS) {
         return;
     }
 
-    const existingNote = await getExistingMrNote(apiBase, projectId, mergeRequestIid, tokenConfig);
+    const existingNote = reviewData.existingNote;
     const diffHash = computeDiffHash(codeChanges);
     const existingDiffHash = extractDiffHash(existingNote?.body || "");
 
@@ -573,8 +832,8 @@ async function main(config = DEFAULTS) {
     }
 
     const { review, usage } = await generateReview({
-        title: mr?.title || "",
-        description: mr?.description || "",
+        title: reviewData.title || "",
+        description: reviewData.description || "",
         principles,
         diffPayload,
         config,
@@ -604,14 +863,7 @@ async function main(config = DEFAULTS) {
     }
 
     const noteBody = formatReviewNote({ review: finalReview, diffHash });
-    await upsertMrNote({
-        apiBase,
-        projectId,
-        mergeRequestIid,
-        tokenConfig,
-        noteBody,
-        existingNote,
-    });
+    await reviewData.writeNote(noteBody);
 
     if (config.blocking && finalReview.findings.length > 0) {
         throw new Error("Blocking mode is enabled and findings were reported.");
@@ -628,6 +880,7 @@ export {
     estimateInputTokens,
     extractDiffHash,
     formatReviewNote,
+    getProvider,
     getPath,
     normalizeFindings,
     severityRank,

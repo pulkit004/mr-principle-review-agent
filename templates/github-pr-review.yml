@@ -1,0 +1,30 @@
+name: PR Principles Review
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  mr-principles-review:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      contents: read
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MR_REVIEW_VCS_PROVIDER: github
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_PR_NUMBER: ${{ github.event.pull_request.number }}
+      MR_REVIEW_PRINCIPLES_FILE: .agent/coding-principles.md
+      MR_REVIEW_TARGET_BRANCHES: main
+      MR_REVIEW_MAX_FINDINGS: 3
+      MR_REVIEW_MAX_OUTPUT_TOKENS: 700
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npx mr-principles-review

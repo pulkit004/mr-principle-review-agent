@@ -2,6 +2,7 @@ mr-principles-review:
   stage: analyze
   image: node:20
   variables:
+    MR_REVIEW_VCS_PROVIDER: "gitlab"
     MR_REVIEW_PRINCIPLES_FILE: ".agent/coding-principles.md"
     OPENAI_MODEL: "gpt-4.1-mini"
     MR_REVIEW_BLOCKING: "false"

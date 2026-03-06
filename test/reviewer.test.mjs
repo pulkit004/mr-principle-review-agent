@@ -9,6 +9,7 @@ import {
     estimateInputTokens,
     extractDiffHash,
     formatReviewNote,
+    getProvider,
     normalizeFindings,
 } from "../src/index.mjs";
 
@@ -104,4 +105,38 @@ test("estimateInputTokens and computeRunCostUsd return stable numbers", () => {
     });
     assert.equal(typeof cost, "number");
     assert.ok(cost > 0);
+});
+
+test("getProvider auto-detects github when GITHUB_REPOSITORY is set", () => {
+    const previousProvider = process.env.MR_REVIEW_VCS_PROVIDER;
+    const previousRepo = process.env.GITHUB_REPOSITORY;
+
+    delete process.env.MR_REVIEW_VCS_PROVIDER;
+    process.env.GITHUB_REPOSITORY = "owner/repo";
+    assert.equal(getProvider(), "github");
+
+    if (previousProvider === undefined) {
+        delete process.env.MR_REVIEW_VCS_PROVIDER;
+    } else {
+        process.env.MR_REVIEW_VCS_PROVIDER = previousProvider;
+    }
+    if (previousRepo === undefined) {
+        delete process.env.GITHUB_REPOSITORY;
+    } else {
+        process.env.GITHUB_REPOSITORY = previousRepo;
+    }
+});
+
+test("getProvider honors explicit MR_REVIEW_VCS_PROVIDER", () => {
+    const previousProvider = process.env.MR_REVIEW_VCS_PROVIDER;
+    process.env.MR_REVIEW_VCS_PROVIDER = "gitlab";
+    assert.equal(getProvider(), "gitlab");
+    process.env.MR_REVIEW_VCS_PROVIDER = "github";
+    assert.equal(getProvider(), "github");
+
+    if (previousProvider === undefined) {
+        delete process.env.MR_REVIEW_VCS_PROVIDER;
+    } else {
+        process.env.MR_REVIEW_VCS_PROVIDER = previousProvider;
+    }
 });
