@@ -2,7 +2,8 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
-import { pathToFileURL } from "node:url";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const NOTE_MARKER = "<!-- mr-principles-review -->";
 const NOTE_HASH_PREFIX = "<!-- mr-principles-review-hash:";
@@ -698,11 +699,7 @@ function filterFindingsByEvidence(findings, codeChanges) {
     );
 }
 
-async function generateReview({ title, description, principles, diffPayload, config = DEFAULTS }) {
-    if (!process.env.OPENAI_API_KEY) {
-        throw new Error("Missing OPENAI_API_KEY.");
-    }
-
+function buildReviewPrompts({ title, description, principles, diffPayload, config = DEFAULTS }) {
     const systemPrompt = [
         "You are an engineering principles reviewer for merge requests.",
         "Return only code-level principle violations that are visible in changed lines.",
@@ -726,6 +723,22 @@ async function generateReview({ title, description, principles, diffPayload, con
         "Code diff:",
         diffPayload || "(no diff available)",
     ].join("\n");
+
+    return { systemPrompt, userPrompt };
+}
+
+async function generateReview({ title, description, principles, diffPayload, config = DEFAULTS }) {
+    if (!process.env.OPENAI_API_KEY) {
+        throw new Error("Missing OPENAI_API_KEY.");
+    }
+
+    const { systemPrompt, userPrompt } = buildReviewPrompts({
+        title,
+        description,
+        principles,
+        diffPayload,
+        config,
+    });
 
     const estimatedInputTokens = estimateInputTokens(`${systemPrompt}\n${userPrompt}`);
 
@@ -814,7 +827,14 @@ async function main(config = DEFAULTS) {
         console.log("Diff payload truncated due to MR_REVIEW_MAX_DIFF_CHARS.");
     }
 
-    const estimatedInputTokens = estimateInputTokens(diffPayload);
+    const { systemPrompt, userPrompt } = buildReviewPrompts({
+        title: reviewData.title || "",
+        description: reviewData.description || "",
+        principles,
+        diffPayload,
+        config,
+    });
+    const estimatedInputTokens = estimateInputTokens(`${systemPrompt}\n${userPrompt}`);
     const estimatedRunCostUsd = computeRunCostUsd({
         model: config.model,
         inputTokens: estimatedInputTokens,
@@ -870,6 +890,17 @@ async function main(config = DEFAULTS) {
     }
 }
 
+function isDirectExecution() {
+    if (!process.argv[1]) {
+        return false;
+    }
+    try {
+        return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+    } catch {
+        return false;
+    }
+}
+
 export {
     NOTE_HASH_PREFIX,
     NOTE_MARKER,
@@ -887,7 +918,7 @@ export {
     wrapText,
 };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectExecution()) {
     main().catch((error) => {
         console.error(`[mr-principles-review] ${error.message}`);
         process.exit(1);

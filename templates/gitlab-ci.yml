@@ -23,5 +23,4 @@ mr-principles-review:
         - "**/*.jsx"
         - ".agent/coding-principles.md"
   script:
-    - npm ci
-    - npx mr-principles-review
+    - npx --yes @pulkitverma/mr-principles-review-agent

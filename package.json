@@ -1,11 +1,29 @@
 {
-  "name": "mr-principles-review-agent",
+  "name": "@pulkitverma/mr-principles-review-agent",
   "version": "0.1.0",
   "private": false,
-  "description": "Open-source GitLab merge request principles review agent powered by OpenAI.",
+  "description": "Open-source GitLab/GitHub principles review agent powered by OpenAI.",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pulkitverma/mr-principles-review-agent.git"
+  },
+  "homepage": "https://github.com/pulkitverma/mr-principles-review-agent#readme",
+  "bugs": {
+    "url": "https://github.com/pulkitverma/mr-principles-review-agent/issues"
+  },
   "bin": {
     "mr-principles-review": "./src/index.mjs"
+  },
+  "files": [
+    "src",
+    "templates",
+    "README.md",
+    "LICENSE",
+    ".env.example"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
@@ -13,7 +31,9 @@
   },
   "keywords": [
     "gitlab",
+    "github",
     "merge-request",
+    "pull-request",
     "review",
     "openai",
     "ci",

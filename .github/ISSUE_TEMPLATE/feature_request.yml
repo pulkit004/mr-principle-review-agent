@@ -1,0 +1,34 @@
+name: Feature request
+description: Propose an improvement to MR Principles Review Agent.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Clear use-cases help us prioritize.
+  - type: input
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What problem are you trying to solve?
+      placeholder: We need branch-specific severity thresholds
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What behavior or API should be added/changed?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: What workarounds exist today?
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: Who benefits and how should success be measured?
