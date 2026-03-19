@@ -26,4 +26,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npx --yes @pulkitverma/mr-principles-review-agent
+      - run: npx --yes @pulkit004/mr-principle-review-agent

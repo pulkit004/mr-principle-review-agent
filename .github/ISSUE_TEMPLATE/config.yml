@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability report
-    url: https://github.com/pulkitverma/mr-principles-review-agent/security/advisories/new
+    url: https://github.com/pulkit004/mr-principle-review-agent/security/advisories/new
     about: Report vulnerabilities privately through GitHub Security Advisories.
   - name: Support guidance
-    url: https://github.com/pulkitverma/mr-principles-review-agent/blob/main/SUPPORT.md
+    url: https://github.com/pulkit004/mr-principle-review-agent/blob/main/SUPPORT.md
     about: Use the support guide for troubleshooting and usage questions.

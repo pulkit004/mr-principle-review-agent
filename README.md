@@ -1,8 +1,8 @@
 # MR Principles Review Agent
 
-[![CI](https://github.com/pulkitverma/mr-principles-review-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/pulkitverma/mr-principles-review-agent/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/%40pulkitverma%2Fmr-principles-review-agent)](https://www.npmjs.com/package/@pulkitverma/mr-principles-review-agent)
-[![License](https://img.shields.io/github/license/pulkitverma/mr-principles-review-agent)](./LICENSE)
+[![CI](https://github.com/pulkit004/mr-principle-review-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/pulkit004/mr-principle-review-agent/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/%40pulkit004%2Fmr-principle-review-agent)](https://www.npmjs.com/package/@pulkit004/mr-principle-review-agent)
+[![License](https://img.shields.io/github/license/pulkit004/mr-principle-review-agent)](./LICENSE)
 
 Open-source reviewer for GitLab merge requests and GitHub pull requests. It checks changed code against your engineering principles and posts concise findings back to the review thread.
 
@@ -19,13 +19,13 @@ Open-source reviewer for GitLab merge requests and GitHub pull requests. It chec
 Run directly with npx:
 
 ```bash
-npx --yes @pulkitverma/mr-principles-review-agent
+npx --yes @pulkit004/mr-principle-review-agent
 ```
 
 Or install in your project:
 
 ```bash
-npm install --save-dev @pulkitverma/mr-principles-review-agent
+npm install --save-dev @pulkit004/mr-principle-review-agent
 ```
 
 Then run:
@@ -41,7 +41,7 @@ npx mr-principles-review
 3. Run:
 
 ```bash
-npx --yes @pulkitverma/mr-principles-review-agent
+npx --yes @pulkit004/mr-principle-review-agent
 ```
 
 For local development in this repository:
@@ -123,4 +123,3 @@ See [`CONTRIBUTING.md`](./CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](./CODE_OF_CON
 ```bash
 npm test
 ```
-# mr-principle-review-agent

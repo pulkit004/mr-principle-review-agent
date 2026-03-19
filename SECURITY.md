@@ -11,7 +11,7 @@
 
 Please report vulnerabilities through GitHub's private vulnerability reporting:
 
-- [Report a vulnerability](https://github.com/pulkitverma/mr-principles-review-agent/security/advisories/new)
+- [Report a vulnerability](https://github.com/pulkit004/mr-principle-review-agent/security/advisories/new)
 
 Do not open public issues for security vulnerabilities.
 

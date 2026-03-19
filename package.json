@@ -1,16 +1,16 @@
 {
-  "name": "@pulkitverma/mr-principles-review-agent",
+  "name": "@pulkit004/mr-principle-review-agent",
   "version": "0.1.0",
   "private": false,
   "description": "Open-source GitLab/GitHub principles review agent powered by OpenAI.",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pulkitverma/mr-principles-review-agent.git"
+    "url": "git+https://github.com/pulkit004/mr-principle-review-agent.git"
   },
-  "homepage": "https://github.com/pulkitverma/mr-principles-review-agent#readme",
+  "homepage": "https://github.com/pulkit004/mr-principle-review-agent#readme",
   "bugs": {
-    "url": "https://github.com/pulkitverma/mr-principles-review-agent/issues"
+    "url": "https://github.com/pulkit004/mr-principle-review-agent/issues"
   },
   "bin": {
     "mr-principles-review": "./src/index.mjs"
