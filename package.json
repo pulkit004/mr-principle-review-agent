@@ -13,7 +13,7 @@
     "url": "https://github.com/pulkit004/mr-principle-review-agent/issues"
   },
   "bin": {
-    "mr-principles-review": "./src/index.mjs"
+    "mr-principles-review": "src/index.mjs"
   },
   "files": [
     "src",
